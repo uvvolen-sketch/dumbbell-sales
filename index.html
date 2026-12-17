@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Учет продаж гантелей</title>
+  <meta name="description" content="Минималистичное веб-приложение для учета продаж гантелей в узбекских сумах (UZS).">
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('dumbbell_sales_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = savedTheme || (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.5 6.5h2v11h-2z"></path>
+              <path d="M15.5 6.5h2v11h-2z"></path>
+              <path d="M3.5 8.5h3v7h-3z"></path>
+              <path d="M17.5 8.5h3v7h-3z"></path>
+              <line x1="8.5" y1="12" x2="15.5" y2="12"></line>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Учет продаж гантелей</h1>
+            <p class="brand-subtitle">Операции, выручка и аналитика · UZS</p>
+          </div>
+        </div>
+
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Переключить тему">
+          <span class="theme-icon-sun" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-icon-moon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+          <span id="themeToggleLabel">Тёмная тема</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- KPI Summary -->
+      <section class="summary-section" aria-label="Итоги продаж">
+        <div class="section-meta-row">
+          <h2 class="section-heading">Итоги: <span id="periodLabel">—</span></h2>
+          <span class="currency-badge">Валюта: сум / UZS</span>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Продано гантелей</span>
+            <strong class="kpi-value" id="monthCount">0 шт.</strong>
+            <span class="kpi-sub">За всё время: <span id="allCount">0 шт.</span></span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">Общий вес</span>
+            <strong class="kpi-value" id="monthWeight">0 кг</strong>
+            <span class="kpi-sub">За всё время: <span id="allWeight">0 кг</span></span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">Сумма продаж</span>
+            <strong class="kpi-value" id="monthSales">0 сум</strong>
+            <span class="kpi-sub">За всё время: <span id="allSales">0 сум</span></span>
+          </article>
+
+          <article class="kpi-card kpi-card-accent">
+            <span class="kpi-label">Чистая выручка</span>
+            <strong class="kpi-value" id="monthRevenue">0 сум</strong>
+            <span class="kpi-sub">За всё время: <span id="allRevenue">0 сум</span></span>
+          </article>
+        </div>
+      </section>
+
+      <!-- Workspace Grid: Add Form + Chart -->
+      <section class="workspace-grid">
+        <div class="card form-card">
+          <div class="card-header">
+            <h2 class="card-title">Новая продажа</h2>
+          </div>
+
+          <form id="saleForm" class="sale-form" novalidate>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="saleDate">Дата</label>
+                <input type="date" id="saleDate" name="date" required>
+              </div>
+              <div class="field">
+                <label for="saleQuantity">Количество (шт.)</label>
+                <input type="number" id="saleQuantity" name="quantity" min="1" step="1" value="1" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="saleWeight">Вес 1 шт. (кг)</label>
+                <div class="quick-weights" aria-label="Быстрый выбор веса">
+                  <button type="button" class="chip-btn" data-weight="5">5 кг</button>
+                  <button type="button" class="chip-btn" data-weight="10">10 кг</button>
+                  <button type="button" class="chip-btn" data-weight="15">15 кг</button>
+                  <button type="button" class="chip-btn" data-weight="20">20 кг</button>
+                </div>
+              </div>
+              <input type="number" id="saleWeight" name="weight" min="0.5" step="0.5" placeholder="Например: 10" required>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="saleAmount">Сумма продажи (сум)</label>
+                <input type="number" id="saleAmount" name="amount" min="0" step="1000" placeholder="1 250 000" required>
+              </div>
+              <div class="field">
+                <label for="saleRevenue">Выручка / доход (сум)</label>
+                <input type="number" id="saleRevenue" name="revenue" min="0" step="1000" placeholder="350 000" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="saleComment">Комментарий <span class="optional-tag">(необязательно)</span></label>
+              <input type="text" id="saleComment" name="comment" maxlength="140" placeholder="Например: пара разборных">
+            </div>
+
+            <p id="formError" class="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-full">Добавить продажу</button>
+          </form>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-header chart-header">
+            <div>
+              <h2 class="card-title">График выручки</h2>
+              <p class="card-subtitle" id="chartSubtitle">По дням выбранного месяца</p>
+            </div>
+            <div class="segmented-control" role="tablist" aria-label="Режим графика">
+              <button type="button" class="segmented-btn is-active" data-chart-mode="daily" role="tab" aria-selected="true">По дням</button>
+              <button type="button" class="segmented-btn" data-chart-mode="monthly" role="tab" aria-selected="false">По месяцам</button>
+            </div>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="revenueChart" aria-label="График выручки в узбекских сумах"></canvas>
+            <p id="chartFallback" class="chart-fallback" hidden>Не удалось загрузить библиотеку Chart.js. Проверьте подключение к интернету.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Operations Table -->
+      <section class="card table-card" aria-label="Таблица операций">
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <h2 class="card-title">Операции</h2>
+            <span class="records-count" id="recordsCount">0 записей</span>
+          </div>
+
+          <div class="toolbar-controls">
+            <div class="period-filter" aria-label="Фильтр по месяцу и году">
+              <button type="button" id="prevMonthBtn" class="btn btn-icon" title="Предыдущий месяц" aria-label="Предыдущий месяц">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <select id="filterMonth" aria-label="Месяц"></select>
+              <select id="filterYear" aria-label="Год"></select>
+              <button type="button" id="nextMonthBtn" class="btn btn-icon" title="Следующий месяц" aria-label="Следующий месяц">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+
+            <div class="search-box">
+              <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="searchInput" placeholder="Поиск по записям..." aria-label="Поиск по записям">
+            </div>
+
+            <div class="toolbar-actions">
+              <button type="button" id="exportCsvBtn" class="btn btn-secondary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Экспорт CSV</span>
+              </button>
+              <button type="button" id="clearAllBtn" class="btn btn-ghost-danger">Очистить всё</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="sales-table">
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th class="num-col">Вес (1 шт.)</th>
+                <th class="num-col">Кол-во</th>
+                <th class="num-col">Общий вес</th>
+                <th class="num-col">Сумма продажи</th>
+                <th class="num-col">Выручка</th>
+                <th>Комментарий</th>
+                <th class="actions-col">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody"></tbody>
+          </table>
+
+          <div id="emptyState" class="empty-state" hidden>
+            <p class="empty-title" id="emptyTitle">Записей за выбранный период нет</p>
+            <p class="empty-subtitle" id="emptySubtitle">Добавьте новую продажу через форму выше или выберите другой месяц.</p>
+            <button type="button" id="seedDemoBtn" class="btn btn-secondary" hidden>Загрузить тестовые записи</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Данные сохраняются автоматически в браузере (localStorage)</span>
+        <span>UZS · Статический сайт для GitHub Pages</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Edit Sale Modal -->
+  <div id="editModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="editModalTitle" class="modal-title">Редактировать запись</h3>
+        <button type="button" id="closeEditModalBtn" class="btn btn-icon" aria-label="Закрыть">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="editForm" class="sale-form" novalidate>
+        <input type="hidden" id="editId">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="editDate">Дата</label>
+            <input type="date" id="editDate" required>
+          </div>
+          <div class="field">
+            <label for="editQuantity">Количество (шт.)</label>
+            <input type="number" id="editQuantity" min="1" step="1" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editWeight">Вес 1 шт. (кг)</label>
+          <input type="number" id="editWeight" min="0.5" step="0.5" required>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="editAmount">Сумма продажи (сум)</label>
+            <input type="number" id="editAmount" min="0" step="1000" required>
+          </div>
+          <div class="field">
+            <label for="editRevenue">Выручка / доход (сум)</label>
+            <input type="number" id="editRevenue" min="0" step="1000" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editComment">Комментарий</label>
+          <input type="text" id="editComment" maxlength="140" placeholder="Необязательно">
+        </div>
+
+        <p id="editFormError" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelEditBtn" class="btn btn-secondary">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" hidden>
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" class="modal-title">Подтверждение</h3>
+        <button type="button" id="closeConfirmModalBtn" class="btn btn-icon" aria-label="Закрыть">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <p id="confirmMessage" class="confirm-message"></p>
+      <div class="modal-actions">
+        <button type="button" id="cancelConfirmBtn" class="btn btn-secondary">Отмена</button>
+        <button type="button" id="acceptConfirmBtn" class="btn btn-danger">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
